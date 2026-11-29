@@ -23,7 +23,7 @@ import { parseOrThrow } from '../lib/validate';
 import { ok } from '../lib/response';
 import { PaymentProviderError } from '../payments/provider';
 import { resolvePaymentProvider } from '../payments/registry';
-import { defaultPaymentLedger } from '../payments/ledger';
+import { resolvePaymentLedger } from '../payments/resolve';
 import type { AppContext } from '../types/context';
 
 export const paymentRoutes = new Hono<AppContext>();
@@ -45,6 +45,7 @@ function mapProviderError(error: PaymentProviderError): AppError {
 
 paymentRoutes.get('/status', (c) => {
   const provider = resolvePaymentProvider(c.env);
+  const ledger = resolvePaymentLedger(c.env);
   return ok(c, {
     configured: provider !== null,
     provider: provider?.id ?? null,
@@ -52,7 +53,7 @@ paymentRoutes.get('/status', (c) => {
     mode: provider?.mode ?? null,
     // False until the payment migration is applied and a service-role ledger is
     // wired; a webhook is acknowledged but never settles money without it.
-    ledgerConfigured: defaultPaymentLedger.isConfigured(),
+    ledgerConfigured: ledger.isConfigured(),
   });
 });
 
@@ -115,6 +116,7 @@ paymentRoutes.get('/verify/:reference', async (c) => {
 paymentRoutes.post('/webhook', async (c) => {
   const provider = resolvePaymentProvider(c.env);
   if (!provider) throw AppError.unavailable('Payments are not available in this build.');
+  const ledger = resolvePaymentLedger(c.env);
 
   const rawBody = await c.req.text();
   const signature = c.req.header('x-paystack-signature') ?? c.req.header('x-signature') ?? null;
@@ -130,7 +132,7 @@ paymentRoutes.post('/webhook', async (c) => {
     // With no ledger configured (this build) the event is acknowledged and no
     // money moves; see supabase/migrations/0005_payments.sql for the service-role
     // functions (payment_store_event, payment_settle) that implement this.
-    const recorded = await defaultPaymentLedger.recordEvent({
+    const recorded = await ledger.recordEvent({
       provider: event.providerId,
       providerEventId: c.req.header('x-paystack-signature') ?? 'body-hash',
       type: event.type,
@@ -140,7 +142,7 @@ paymentRoutes.post('/webhook', async (c) => {
     });
 
     if (!recorded.duplicate && event.status === 'success') {
-      await defaultPaymentLedger.settle(event.reference);
+      await ledger.settle(event.reference);
     }
 
     logger.info('payments.webhook.received', {
@@ -149,7 +151,7 @@ paymentRoutes.post('/webhook', async (c) => {
       reference: event.reference,
       status: event.status,
       duplicate: recorded.duplicate,
-      settled: defaultPaymentLedger.isConfigured(),
+      settled: ledger.isConfigured(),
     });
     return ok(c, { received: true, duplicate: recorded.duplicate });
   } catch (error) {
@@ -176,7 +178,7 @@ paymentRoutes.post('/refund', async (c) => {
 
   // Refunds require the durable ledger: without it we cannot verify ownership or
   // record the provider-confirmed refund, so we fail closed rather than move money.
-  const ledger = defaultPaymentLedger;
+  const ledger = resolvePaymentLedger(c.env);
   if (!ledger.isConfigured()) {
     throw AppError.unavailable('Refunds are not available until the payment ledger is configured.');
   }

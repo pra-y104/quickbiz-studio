@@ -1,9 +1,13 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { AI_TOOL_SLUGS, APP_NAME, APP_TAGLINE, TOOL_CATALOGUE } from '@quickbiz/shared';
 import { buildAdapterRegistry } from '../ai/adapters';
 import { describeAiAvailability } from '../ai/registry';
+import { createSupabaseDb } from '../db/client';
 import { requireAuth } from '../middleware/auth';
 import { requireAdmin } from '../middleware/admin';
+import { AppError } from '../lib/errors';
+import { parseOrThrow } from '../lib/validate';
 import { ok } from '../lib/response';
 import type { AppContext } from '../types/context';
 
@@ -180,15 +184,60 @@ adminRoutes.get('/users', (c) =>
   ),
 );
 
-adminRoutes.get('/wallets', (c) =>
-  ok(
-    c,
-    unavailable(
-      'wallets',
-      'Wallet monitoring needs the wallet migration and a database connection.',
-    ),
-  ),
-);
+adminRoutes.get('/wallets', (c) => {
+  const db = createSupabaseDb(c.env);
+  return ok(c, {
+    section: 'wallets',
+    available: db.isConfigured(),
+    reason: db.isConfigured()
+      ? null
+      : 'Wallet monitoring needs the service-role database connection.',
+  });
+});
+
+const adjustSchema = z
+  .object({
+    userId: z.string().uuid(),
+    amountMinor: z
+      .number()
+      .int()
+      .refine((n) => n !== 0, 'amount must be non-zero'),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    reason: z.string().min(1).max(500),
+  })
+  .strict();
+
+/**
+ * Audited admin wallet adjustment. Server-authorized (requireAdmin), validated,
+ * and recorded in the audit log inside the same database transaction. Fails
+ * closed when the database is not configured.
+ */
+adminRoutes.post('/wallet/adjust', async (c) => {
+  const auth = c.get('auth');
+  if (!auth) throw AppError.unauthorized();
+  const db = createSupabaseDb(c.env);
+  if (!db.isConfigured()) {
+    throw AppError.unavailable(
+      'Wallet adjustments are not available until the database is configured.',
+    );
+  }
+
+  const body = parseOrThrow(adjustSchema, await c.req.json().catch(() => null));
+  await db.rpc('wallet_adjust_admin', {
+    p_user_id: body.userId,
+    p_amount_minor: body.amountMinor,
+    p_currency: body.currency,
+    p_reason: body.reason,
+    p_actor_id: auth.userId,
+  });
+
+  return ok(c, {
+    adjusted: true,
+    userId: body.userId,
+    amountMinor: body.amountMinor,
+    currency: body.currency,
+  });
+});
 
 adminRoutes.get('/payments', (c) =>
   ok(

@@ -21,7 +21,7 @@ import {
   type ChargeOutcome,
   type ChargeParams,
 } from '../ai/billing';
-import { defaultWalletLedger } from '../wallet/ledger';
+import { resolveWalletLedger } from '../wallet/resolve';
 import { inMemoryAiQuotaStore } from '../ai/quota';
 import { KvAiQuotaStore } from '../ai/quota-kv';
 import { requireAuth } from '../middleware/auth';
@@ -218,7 +218,7 @@ aiRoutes.post('/run', async (c) => {
   //    so an unpaid generation can never happen.
   const billingDeps: BillingDeps = {
     pricing: resolveAiPricing(c.env),
-    wallet: defaultWalletLedger,
+    wallet: resolveWalletLedger(c.env),
   };
   const chargeParams: ChargeParams = {
     userId: identity.userId,

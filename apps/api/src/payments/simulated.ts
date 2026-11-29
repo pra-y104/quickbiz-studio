@@ -28,6 +28,8 @@ export interface SimulatedPaymentOptions {
   readonly label?: string;
   /** Simulated gateway base, used only to build a display URL. */
   readonly gatewayUrl?: string;
+  /** Reported mode. Defaults to 'test'; the simulation never moves real money. */
+  readonly mode?: 'test' | 'live';
 }
 
 interface StoredCheckout {
@@ -59,6 +61,7 @@ export function createSimulatedPaymentProvider(
   return {
     id: providerId,
     label: options.label ?? 'Simulated provider',
+    mode: options.mode ?? 'test',
 
     isConfigured() {
       // A simulation is always "configured"; it never talks to a network.

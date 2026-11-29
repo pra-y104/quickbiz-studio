@@ -40,6 +40,7 @@ vi.mock('../payments/registry', () => ({
   resolvePaymentProvider: () => ({
     id: 'paystack',
     label: 'Paystack (test mode)',
+    mode: 'test',
     isConfigured: () => true,
     initialise: vi.fn(),
     verify: vi.fn(),

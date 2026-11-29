@@ -48,8 +48,8 @@ paymentRoutes.get('/status', (c) => {
   return ok(c, {
     configured: provider !== null,
     provider: provider?.id ?? null,
-    // Test mode is the only mode this build supports.
-    mode: provider ? 'test' : null,
+    // Honest mode from the configured key: 'test', 'live', or null when unset.
+    mode: provider?.mode ?? null,
     // False until the payment migration is applied and a service-role ledger is
     // wired; a webhook is acknowledged but never settles money without it.
     ledgerConfigured: defaultPaymentLedger.isConfigured(),

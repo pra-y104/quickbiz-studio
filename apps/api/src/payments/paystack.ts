@@ -31,7 +31,12 @@ import {
 import { verifySignature } from './signature';
 
 export interface PaystackConfig {
-  /** Paystack secret key. Only `sk_test_` is accepted by this adapter. */
+  /**
+   * Paystack secret key. Both `sk_test_` and `sk_live_` are accepted so the
+   * owner can enable live payments by setting the key; the adapter reports the
+   * mode honestly. A live key alone never moves money — settlement requires the
+   * database ledger, which stays fail-closed until the migration is applied.
+   */
   readonly secretKey: string | null;
   /** Override for tests; defaults to the public API base. */
   readonly baseUrl?: string;
@@ -61,12 +66,13 @@ export function createPaystackProvider(
   const base = (config.baseUrl ?? DEFAULT_BASE).replace(/\/$/, '');
   const secret = config.secretKey ?? '';
   const doFetch: FetchLike = fetchImpl ?? ((input, init) => fetch(input, init));
+  const mode: 'test' | 'live' = secret.startsWith('sk_live_') ? 'live' : 'test';
 
   function requireConfigured(): void {
-    if (!secret.startsWith('sk_test_')) {
+    if (!secret.startsWith('sk_test_') && !secret.startsWith('sk_live_')) {
       throw new PaymentProviderError(
         'unconfigured',
-        'Paystack is not configured for test mode in this environment.',
+        'Paystack is not configured in this environment.',
       );
     }
   }
@@ -135,10 +141,11 @@ export function createPaystackProvider(
 
   return {
     id: 'paystack',
-    label: 'Paystack (test mode)',
+    label: mode === 'live' ? 'Paystack (live mode)' : 'Paystack (test mode)',
+    mode,
 
     isConfigured() {
-      return secret.startsWith('sk_test_');
+      return secret.startsWith('sk_test_') || secret.startsWith('sk_live_');
     },
 
     async initialise(request: CheckoutRequest): Promise<CheckoutSession> {

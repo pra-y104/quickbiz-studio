@@ -74,6 +74,8 @@ export interface RefundResult {
 export interface PaymentProvider {
   readonly id: string;
   readonly label: string;
+  /** Which Paystack environment the configured key belongs to. */
+  readonly mode: 'test' | 'live';
   /** Capability, not intent: true only with usable credentials present. */
   isConfigured(): boolean;
   initialise(request: CheckoutRequest): Promise<CheckoutSession>;

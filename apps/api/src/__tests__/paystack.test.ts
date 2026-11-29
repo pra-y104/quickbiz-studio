@@ -42,16 +42,21 @@ const checkout = {
   callbackUrl: 'https://quickbiz.test/return',
 };
 
-describe('Paystack adapter (test mode, no real network)', () => {
-  it('is configured only for a test-mode key', () => {
+describe('Paystack adapter (no real network)', () => {
+  it('is configured for a test or live key, not for missing keys', () => {
     expect(createPaystackProvider({ secretKey: null }).isConfigured()).toBe(false);
-    expect(createPaystackProvider({ secretKey: 'sk_live_secret' }).isConfigured()).toBe(false);
+    expect(createPaystackProvider({ secretKey: 'sk_live_secret' }).isConfigured()).toBe(true);
     expect(createPaystackProvider({ secretKey: SECRET }).isConfigured()).toBe(true);
   });
 
-  it('refuses live keys and missing keys at call time', async () => {
-    const live = createPaystackProvider({ secretKey: 'sk_live_x', baseUrl: BASE });
-    await expect(live.initialise(checkout)).rejects.toMatchObject({
+  it('reports the mode honestly from the key', () => {
+    expect(createPaystackProvider({ secretKey: SECRET }).mode).toBe('test');
+    expect(createPaystackProvider({ secretKey: 'sk_live_secret' }).mode).toBe('live');
+  });
+
+  it('refuses a missing key at call time', async () => {
+    const missing = createPaystackProvider({ secretKey: null, baseUrl: BASE });
+    await expect(missing.initialise(checkout)).rejects.toMatchObject({
       code: 'unconfigured',
     });
   });

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { LoginPage } from './login';
 import { AuthFailure } from '../../lib/auth/types';
 import { FakeAuthGateway, makeSession, renderWithAuth } from '../../test/auth-harness';
+import { setAdminClient } from '../../lib/admin/client';
 
 function loginRoutes() {
   return (
@@ -12,6 +13,7 @@ function loginRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/dashboard" element={<p>dashboard home</p>} />
       <Route path="/profile" element={<p>profile home</p>} />
+      <Route path="/admin" element={<p>admin console</p>} />
     </Routes>
   );
 }
@@ -84,6 +86,40 @@ describe('LoginPage', () => {
       gateway,
       initialEntries: ['/login?next=https%3A%2F%2Fevil.example'],
     });
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText(/^email address/i), 'ada@example.com');
+    await user.type(screen.getByLabelText(/^password/i, { selector: 'input' }), 'correct-horse-1');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByText('dashboard home')).toBeInTheDocument();
+  });
+
+  it('sends an administrator to the separate admin console after sign-in', async () => {
+    const gateway = new FakeAuthGateway({ session: makeSession() });
+    gateway.signUpResult = { status: 'signed_in', session: makeSession() };
+    setAdminClient({
+      get: async () => ({ userId: 'admin-1', email: 'admin@example.com' }),
+    } as never);
+    renderWithAuth(loginRoutes(), { gateway, initialEntries: ['/login'] });
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText(/^email address/i), 'admin@example.com');
+    await user.type(screen.getByLabelText(/^password/i, { selector: 'input' }), 'correct-horse-1');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByText('admin console')).toBeInTheDocument();
+  });
+
+  it('sends an ordinary customer to the dashboard when not an admin', async () => {
+    const gateway = new FakeAuthGateway();
+    gateway.signUpResult = { status: 'signed_in', session: makeSession() };
+    setAdminClient({
+      get: async () => {
+        throw new Error('forbidden');
+      },
+    } as never);
+    renderWithAuth(loginRoutes(), { gateway, initialEntries: ['/login'] });
     const user = userEvent.setup();
 
     await user.type(await screen.findByLabelText(/^email address/i), 'ada@example.com');

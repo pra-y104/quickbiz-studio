@@ -14,6 +14,7 @@ import { AuthFailure } from '../../lib/auth/types';
 import { messageForAuthError, messageForSignInError } from '../../lib/auth/messages';
 import { safeNextPath } from '../../lib/auth/redirect';
 import { emailCallbackUrl } from '../../lib/auth/urls';
+import { getAdminIdentity } from '../../lib/admin/client';
 
 type FieldErrors = Partial<Record<'email' | 'password', string>>;
 
@@ -52,7 +53,28 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await gateway.signIn({ email: parsed.data.email, password: parsed.data.password });
-      navigate(nextPath, { replace: true });
+
+      // If the user did not request a specific destination, send administrators
+      // straight to the separate admin console. The decision is made by the
+      // server (GET /api/v1/admin/me): a 200 means the verified token is on the
+      // admin allow-list. Any other outcome falls through to the customer
+      // dashboard. This never weakens authorization — the admin API still
+      // enforces access on every request.
+      const hasExplicitNext = searchParams.get('next');
+      let destination = nextPath;
+      if (!hasExplicitNext) {
+        try {
+          const token = await gateway.getAccessToken();
+          if (token) {
+            await getAdminIdentity(token);
+            destination = '/admin';
+          }
+        } catch {
+          // Not an admin (403) or no session: keep the customer destination.
+        }
+      }
+
+      navigate(destination, { replace: true });
     } catch (error) {
       if (error instanceof AuthFailure && error.code === 'email_not_verified') {
         setUnverified(true);

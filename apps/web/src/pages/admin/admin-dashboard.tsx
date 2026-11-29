@@ -19,16 +19,22 @@ import { ApiRequestError } from '../../lib/api-client';
 import { useAuth } from '../../lib/auth/auth-context';
 import {
   getAdminAiStatus,
+  getAdminEmailStatus,
   getAdminIdentity,
+  getAdminMediaStatus,
   getAdminOverview,
   getAdminSection,
   getAdminSettings,
+  getAdminTemplates,
   getAdminTools,
   type AdminAiStatus,
+  type AdminEmailStatus,
   type AdminIdentity,
+  type AdminMediaStatus,
   type AdminOverview,
   type AdminSectionState,
   type AdminSettings,
+  type AdminTemplates,
   type AdminTools,
 } from '../../lib/admin/client';
 import { AdminShell } from '../../components/admin/admin-shell';
@@ -41,6 +47,9 @@ export type AdminSection =
   | 'referrals'
   | 'tools'
   | 'ai'
+  | 'templates'
+  | 'media'
+  | 'email'
   | 'settings'
   | 'audit';
 
@@ -49,6 +58,9 @@ type SectionData =
   | { kind: 'ai'; data: AdminAiStatus }
   | { kind: 'tools'; data: AdminTools }
   | { kind: 'settings'; data: AdminSettings }
+  | { kind: 'templates'; data: AdminTemplates }
+  | { kind: 'media'; data: AdminMediaStatus }
+  | { kind: 'email'; data: AdminEmailStatus }
   | { kind: 'section'; data: AdminSectionState };
 
 const SECTION_META: Record<AdminSection, { title: string; description: string }> = {
@@ -62,6 +74,18 @@ const SECTION_META: Record<AdminSection, { title: string; description: string }>
   referrals: { title: 'Referrals', description: 'Referral links, conversions and rewards.' },
   tools: { title: 'Tools', description: 'The tool catalogue and its availability.' },
   ai: { title: 'AI provider status', description: 'Configured providers and per-tool readiness.' },
+  templates: {
+    title: 'Template manager',
+    description: 'The creative template library, its packs and access tiers.',
+  },
+  media: {
+    title: 'AI media status',
+    description: 'Image and video generation readiness and approved prices.',
+  },
+  email: {
+    title: 'Email status',
+    description: 'Transactional email (Resend) configuration status.',
+  },
   settings: { title: 'Platform settings', description: 'Non-secret configuration (read-only).' },
   audit: { title: 'Audit logs', description: 'Administrative and security-relevant events.' },
 };
@@ -76,6 +100,12 @@ async function loadSection(section: AdminSection, token: string | null): Promise
       return { kind: 'ai', data: await getAdminAiStatus(token) };
     case 'settings':
       return { kind: 'settings', data: await getAdminSettings(token) };
+    case 'templates':
+      return { kind: 'templates', data: await getAdminTemplates(token) };
+    case 'media':
+      return { kind: 'media', data: await getAdminMediaStatus(token) };
+    case 'email':
+      return { kind: 'email', data: await getAdminEmailStatus(token) };
     default:
       return {
         kind: 'section',
@@ -275,6 +305,9 @@ function SectionView({ section, result }: { section: AdminSection; result: Secti
   if (result.kind === 'tools') return <ToolsView data={result.data} />;
   if (result.kind === 'ai') return <AiView data={result.data} />;
   if (result.kind === 'settings') return <SettingsView data={result.data} />;
+  if (result.kind === 'templates') return <TemplatesView data={result.data} />;
+  if (result.kind === 'media') return <MediaStatusView data={result.data} />;
+  if (result.kind === 'email') return <EmailStatusView data={result.data} />;
   // Unavailable sections.
   if (!result.data.available) {
     return <NotAvailable section={section} reason={result.data.reason} />;
@@ -339,6 +372,9 @@ const SECTION_TITLES: Record<string, string> = {
   tools: 'Tools',
   aiProviders: 'AI Providers',
   settings: 'Settings',
+  templates: 'Templates',
+  media: 'AI Media',
+  email: 'Email',
   users: 'Users',
   wallets: 'Wallets',
   payments: 'Payments',
@@ -351,6 +387,9 @@ const SECTION_LINKS: Record<string, string> = {
   tools: '/admin/tools',
   aiProviders: '/admin/ai',
   settings: '/admin/settings',
+  templates: '/admin/templates',
+  media: '/admin/media',
+  email: '/admin/email',
   users: '/admin/users',
   wallets: '/admin/wallets',
   payments: '/admin/payments',
@@ -506,6 +545,148 @@ function SettingsView({ data }: { data: AdminSettings }) {
           <p className="text-sm text-navy-200">
             Editing platform settings is not yet available. {data.note}
           </p>
+        </div>
+      </AdminCard>
+    </div>
+  );
+}
+
+function TemplatesView({ data }: { data: AdminTemplates }) {
+  const [filter, setFilter] = useState<string>('all');
+  const templates = data.templates.filter(
+    (template) => filter === 'all' || template.pack === filter,
+  );
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard label="Total" value={data.total} />
+        <StatCard label="Published" value={data.published} />
+        <StatCard label="Retired" value={data.retired} />
+        <StatCard label="Packs" value={data.packs.length} />
+      </div>
+
+      <AdminCard>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Wrench className="size-4 text-brand-400" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-white">Template library</h2>
+          </div>
+          <label className="flex items-center gap-2 text-xs text-navy-300">
+            Pack
+            <select
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+              className="rounded-lg border border-navy-700 bg-navy-900 px-2 py-1 text-xs text-navy-100"
+            >
+              <option value="all">All packs</option>
+              {data.packs.map((pack) => (
+                <option key={pack} value={pack}>
+                  {pack}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <ul className="divide-y divide-navy-800">
+          {templates.map((template) => (
+            <li key={template.id} className="flex items-center justify-between gap-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-navy-100">{template.name}</p>
+                <p className="truncate text-xs text-navy-400">
+                  {template.category} · {template.pack} · {template.presetId}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="text-xs text-navy-400">{template.tier}</span>
+                <Badge tone={template.status === 'published' ? 'success' : 'neutral'}>
+                  {template.status}
+                </Badge>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </AdminCard>
+
+      <AdminCard className="border-accent/20 bg-accent/5">
+        <div className="flex items-start gap-3">
+          <Info className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+          <p className="text-sm text-navy-200">{data.note}</p>
+        </div>
+      </AdminCard>
+    </div>
+  );
+}
+
+function MediaStatusView({ data }: { data: AdminMediaStatus }) {
+  const rows: Array<[string, string]> = [
+    [
+      'Image price',
+      data.creditPrices.image === null ? 'Unpriced' : `${data.creditPrices.image} credits`,
+    ],
+    [
+      'Video price',
+      data.creditPrices.video === null ? 'Unpriced' : `${data.creditPrices.video} credits`,
+    ],
+  ];
+  return (
+    <div className="space-y-6">
+      <AdminCard>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-navy-400">AI media</p>
+            <p className="mt-1 text-lg font-semibold text-white">
+              {data.configured ? 'Configured' : 'Not configured'}
+            </p>
+            <p className="text-sm text-navy-300">{data.reason}</p>
+          </div>
+          <Badge tone={data.configured ? 'success' : 'warning'}>
+            {data.providers.length} provider{data.providers.length === 1 ? '' : 's'}
+          </Badge>
+        </div>
+      </AdminCard>
+      <AdminCard>
+        <dl className="divide-y divide-navy-800">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+              <dt className="text-navy-300">{label}</dt>
+              <dd className="text-right font-medium text-navy-100">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </AdminCard>
+      <AdminCard className="border-accent/20 bg-accent/5">
+        <div className="flex items-start gap-3">
+          <Info className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+          <p className="text-sm text-navy-200">
+            Image and video generation stay fail-closed until a provider is configured and an
+            owner-approved price is set. No unpaid generation can occur.
+          </p>
+        </div>
+      </AdminCard>
+    </div>
+  );
+}
+
+function EmailStatusView({ data }: { data: AdminEmailStatus }) {
+  return (
+    <div className="space-y-6">
+      <AdminCard>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-navy-400">Email</p>
+            <p className="mt-1 text-lg font-semibold text-white">
+              {data.configured ? 'Configured' : 'Not configured'}
+            </p>
+          </div>
+          <Badge tone={data.configured ? 'success' : 'warning'}>
+            {data.configured ? 'Resend ready' : 'No provider'}
+          </Badge>
+        </div>
+      </AdminCard>
+      <AdminCard className="border-accent/20 bg-accent/5">
+        <div className="flex items-start gap-3">
+          <Info className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+          <p className="text-sm text-navy-200">{data.note}</p>
         </div>
       </AdminCard>
     </div>

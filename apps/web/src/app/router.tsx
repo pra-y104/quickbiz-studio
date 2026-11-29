@@ -239,6 +239,9 @@ export const router = createBrowserRouter([
   { path: '/admin/referrals', element: protectedRoute(<AdminPage section="referrals" />) },
   { path: '/admin/tools', element: protectedRoute(<AdminPage section="tools" />) },
   { path: '/admin/ai', element: protectedRoute(<AdminPage section="ai" />) },
+  { path: '/admin/templates', element: protectedRoute(<AdminPage section="templates" />) },
+  { path: '/admin/media', element: protectedRoute(<AdminPage section="media" />) },
+  { path: '/admin/email', element: protectedRoute(<AdminPage section="email" />) },
   { path: '/admin/settings', element: protectedRoute(<AdminPage section="settings" />) },
   { path: '/admin/audit', element: protectedRoute(<AdminPage section="audit" />) },
 

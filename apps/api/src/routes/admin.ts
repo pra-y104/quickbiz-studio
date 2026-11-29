@@ -1,9 +1,23 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { AI_TOOL_SLUGS, APP_NAME, APP_TAGLINE, TOOL_CATALOGUE } from '@quickbiz/shared';
+import {
+  AI_TOOL_SLUGS,
+  APP_NAME,
+  APP_TAGLINE,
+  CREATIVE_TEMPLATE_CATEGORIES,
+  CREATIVE_TEMPLATES,
+  listPublishedTemplates,
+  templatePack,
+  templateStatus,
+  templateTier,
+  TOOL_CATALOGUE,
+} from '@quickbiz/shared';
 import { buildAdapterRegistry } from '../ai/adapters';
 import { describeAiAvailability } from '../ai/registry';
+import { buildMediaAdapterRegistry } from '../ai/media/adapters';
+import { describeMediaAvailability, resolveMediaPricing } from '../ai/media';
 import { createSupabaseDb } from '../db/client';
+import { createNotificationService } from '../email/notify';
 import { requireAuth } from '../middleware/auth';
 import { requireAdmin } from '../middleware/admin';
 import { AppError } from '../lib/errors';
@@ -83,6 +97,9 @@ adminRoutes.get('/', (c) => {
       tools: { available: true },
       aiProviders: { available: true },
       settings: { available: true },
+      templates: { available: true },
+      media: { available: true },
+      email: { available: true },
       // Sections that need a database/service-role that is not wired yet.
       users: unavailable(
         'users',
@@ -169,6 +186,65 @@ adminRoutes.get('/settings', (c) => {
       rateLimitMaxRequests: config.rateLimit.maxRequests,
       corsAllowedOrigins: config.allowedOrigins.length,
     },
+  });
+});
+
+/**
+ * Template manager. Real data from the shared creative template catalogue —
+ * no database required. Read-only in this build: templates are versioned in
+ * code, so editing them is a reviewed deployment change, not a live mutation.
+ */
+adminRoutes.get('/templates', (c) => {
+  const published = listPublishedTemplates();
+  const packs = [...new Set(CREATIVE_TEMPLATES.map(templatePack))].sort();
+  return ok(c, {
+    available: true as const,
+    editable: false as const,
+    note: 'Templates are versioned in code. Publishing a change is a reviewed deployment.',
+    total: CREATIVE_TEMPLATES.length,
+    published: published.length,
+    retired: CREATIVE_TEMPLATES.length - published.length,
+    categories: CREATIVE_TEMPLATE_CATEGORIES,
+    packs,
+    templates: CREATIVE_TEMPLATES.map((template) => ({
+      id: template.id,
+      name: template.name,
+      category: template.category,
+      presetId: template.presetId,
+      pack: templatePack(template),
+      tier: templateTier(template),
+      status: templateStatus(template),
+      description: template.description,
+    })),
+  });
+});
+
+/** Real AI image/video generation status (same source as /ai/image|video/status). */
+adminRoutes.get('/media-status', (c) => {
+  const { registry } = buildMediaAdapterRegistry(c.env);
+  const availability = describeMediaAvailability(registry);
+  const pricing = resolveMediaPricing(c.env);
+  return ok(c, {
+    available: true as const,
+    configured: availability.configured,
+    reason: availability.reason,
+    creditPrices: {
+      image: pricing.priceOf('image'),
+      video: pricing.priceOf('video'),
+    },
+    providers: availability.providers,
+  });
+});
+
+/** Email/notification configuration status. Never returns the key or sender. */
+adminRoutes.get('/email-status', (c) => {
+  const notifications = createNotificationService(c.env);
+  return ok(c, {
+    available: true as const,
+    configured: notifications.isConfigured(),
+    note: notifications.isConfigured()
+      ? 'A transactional email provider is configured.'
+      : 'No email provider is configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL (verified domain).',
   });
 });
 

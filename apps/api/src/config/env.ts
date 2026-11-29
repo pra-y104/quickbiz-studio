@@ -82,6 +82,36 @@ export interface Bindings {
   readonly RESEND_FROM_EMAIL?: string;
   /** Server-only. Resend API base override (tests only). */
   readonly RESEND_BASE_URL?: string;
+  /**
+   * Master switch for AI image/video generation. Adapters are configured only
+   * when this is exactly `true` **and** a media credential is present, so a
+   * stray key cannot start billable media traffic. Defaults to false (fail
+   * closed). Independent of `AI_ENABLED`, which governs text tools only.
+   */
+  readonly AI_MEDIA_ENABLED?: string;
+  /** Server-only. Base URL of an image-capable Chat-Completions/images gateway. */
+  readonly AI_IMAGE_BASE_URL?: string;
+  /** Server-only. Key for the AI image provider. */
+  readonly AI_IMAGE_API_KEY?: string;
+  /** Server-only. Model id for the AI image provider. */
+  readonly AI_IMAGE_MODEL?: string;
+  /** Server-only. Registry id for the image provider (default `image-openai`). */
+  readonly AI_IMAGE_PROVIDER_ID?: string;
+  /** Server-only. Base URL of a video-capable generation gateway. */
+  readonly AI_VIDEO_BASE_URL?: string;
+  /** Server-only. Key for the AI video provider. */
+  readonly AI_VIDEO_API_KEY?: string;
+  /** Server-only. Model id for the AI video provider. */
+  readonly AI_VIDEO_MODEL?: string;
+  /** Server-only. Registry id for the video provider (default `video-openai`). */
+  readonly AI_VIDEO_PROVIDER_ID?: string;
+  /**
+   * Server-only. Owner-approved AI media credit prices as a JSON object mapping
+   * media kind (`image` / `video`) to a positive integer credit cost, e.g.
+   * `{"image":4,"video":20}`. Empty, unset or malformed means **no** approved
+   * price: media generation then fails closed and never generates unpaid.
+   */
+  readonly AI_MEDIA_CREDIT_PRICES?: string;
   /** Server-only. Sentry DSN for API error monitoring. */
   readonly SENTRY_DSN?: string;
   /** Server-only. Sentry environment label (defaults to ENVIRONMENT). */

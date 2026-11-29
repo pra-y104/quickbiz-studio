@@ -116,6 +116,47 @@ export interface AdminSettings {
   };
 }
 
+export interface AdminTemplate {
+  readonly id: string;
+  readonly name: string;
+  readonly category: string;
+  readonly presetId: string;
+  readonly pack: string;
+  readonly tier: string;
+  readonly status: string;
+  readonly description: string;
+}
+
+export interface AdminTemplates {
+  readonly available: true;
+  readonly editable: false;
+  readonly note: string;
+  readonly total: number;
+  readonly published: number;
+  readonly retired: number;
+  readonly categories: readonly string[];
+  readonly packs: readonly string[];
+  readonly templates: readonly AdminTemplate[];
+}
+
+export interface AdminMediaStatus {
+  readonly available: true;
+  readonly configured: boolean;
+  readonly reason: string;
+  readonly creditPrices: { readonly image: number | null; readonly video: number | null };
+  readonly providers: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly kinds: readonly string[];
+  }[];
+}
+
+export interface AdminEmailStatus {
+  readonly available: true;
+  readonly configured: boolean;
+  readonly note: string;
+}
+
 export function getAdminOverview(token: string | null): Promise<AdminOverview> {
   return getAdminClient().get<AdminOverview>('/api/v1/admin', { token });
 }
@@ -134,6 +175,18 @@ export function getAdminTools(token: string | null): Promise<AdminTools> {
 
 export function getAdminSettings(token: string | null): Promise<AdminSettings> {
   return getAdminClient().get<AdminSettings>('/api/v1/admin/settings', { token });
+}
+
+export function getAdminTemplates(token: string | null): Promise<AdminTemplates> {
+  return getAdminClient().get<AdminTemplates>('/api/v1/admin/templates', { token });
+}
+
+export function getAdminMediaStatus(token: string | null): Promise<AdminMediaStatus> {
+  return getAdminClient().get<AdminMediaStatus>('/api/v1/admin/media-status', { token });
+}
+
+export function getAdminEmailStatus(token: string | null): Promise<AdminEmailStatus> {
+  return getAdminClient().get<AdminEmailStatus>('/api/v1/admin/email-status', { token });
 }
 
 /** Sections without a backing data source in this build. */

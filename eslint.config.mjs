@@ -117,7 +117,11 @@ export default tseslint.config(
     // for the same files would otherwise replace this rule's options.
     name: 'quickbiz/ai-provider-boundary',
     files: ['apps/api/src/ai/**/*.ts'],
-    ignores: ['apps/api/src/ai/testing/**', 'apps/api/src/ai/adapters/**'],
+    ignores: [
+      'apps/api/src/ai/testing/**',
+      'apps/api/src/ai/adapters/**',
+      'apps/api/src/ai/media/adapters/**',
+    ],
     rules: {
       'no-restricted-globals': [
         'error',

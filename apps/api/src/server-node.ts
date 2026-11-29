@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import type { Bindings } from './config/env';
+import { initNodeSentry } from './monitoring/node-sentry';
 
 /**
  * Node.js entry point for non-Workers hosts (Render).
@@ -12,10 +13,21 @@ import type { Bindings } from './config/env';
  *
  * Run with: pnpm --filter @quickbiz/api exec tsx src/server-node.ts
  */
-const app = createApp();
-
 const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
 const env = (proc?.env ?? {}) as unknown as Bindings;
+
+// Initialise Sentry as early as possible so startup and request errors are
+// captured. Reads SENTRY_DSN only; a no-op when it is unset. The DSN itself is
+// never logged.
+const sentry = initNodeSentry(env as unknown as Record<string, string | undefined>);
+console.log(
+  sentry.initialised
+    ? 'quickbiz-studio-api: error monitoring enabled'
+    : 'quickbiz-studio-api: error monitoring disabled (no SENTRY_DSN)',
+);
+
+const app = createApp();
+
 const port = Number(proc?.env?.PORT ?? 8787);
 
 serve(

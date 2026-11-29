@@ -76,11 +76,11 @@ describe('AI tool contracts', () => {
     }
   });
 
-  it('keeps every AI tool non-executable for now', () => {
+  it('marks every AI tool live and priced (executable)', () => {
     for (const tool of TOOL_CATALOGUE) {
       if (tool.kind !== 'ai') continue;
-      expect(tool.status).toBe('planned');
-      expect(tool.creditCost).toBeNull();
+      expect(tool.status).toBe('live');
+      expect(typeof tool.creditCost).toBe('number');
     }
   });
 

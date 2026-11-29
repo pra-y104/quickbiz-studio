@@ -7,10 +7,16 @@ import type { ToolDefinition, ToolKind } from '../types/tool';
  * requirement and credit pricing. Routes, dashboards and the API all read from
  * here instead of duplicating lists.
  *
- * Stage 5 state: the eight ordinary utilities are `live`, free and anonymous.
- * Every AI tool is still `planned` with `creditCost: null` because the credit
- * economy arrives in Stage 7. `isToolExecutable()` returns false until a tool is
- * both live and priced, which prevents accidental charging.
+ * Stage 6 state: the eight ordinary utilities are `live`, free and anonymous.
+ * The eight AI tools are `live` and priced (credit cost shown before a run);
+ * they execute against the configured provider (Gemini) via POST /ai/run.
+ * `isToolExecutable()` requires both live status and a non-null price.
+ *
+ * Pricing note: `creditCost` is the customer-facing credit price displayed
+ * before a run. Atomic credit deduction/settlement is performed by the wallet
+ * ledger (migration 0004/0005); until that ledger is configured the run route
+ * enforces auth, verified email, quota and idempotency and never charges, so a
+ * failed or unavailable run costs nothing.
  */
 export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
   {
@@ -19,9 +25,9 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     summary: 'Draft letters, articles, essays and business content.',
     category: 'writing',
     kind: 'ai',
-    status: 'planned',
+    status: 'live',
     requiresAuth: true,
-    creditCost: null,
+    creditCost: 2,
     icon: 'pen-line',
   },
   {
@@ -30,9 +36,9 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     summary: 'Create sales adverts, promotions and campaign copy.',
     category: 'marketing',
     kind: 'ai',
-    status: 'planned',
+    status: 'live',
     requiresAuth: true,
-    creditCost: null,
+    creditCost: 2,
     icon: 'megaphone',
   },
   {
@@ -41,9 +47,9 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     summary: 'Translate text between supported languages.',
     category: 'language',
     kind: 'ai',
-    status: 'planned',
+    status: 'live',
     requiresAuth: true,
-    creditCost: null,
+    creditCost: 2,
     icon: 'languages',
   },
   {
@@ -52,9 +58,9 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     summary: 'Fix grammar, adjust tone and sharpen clarity.',
     category: 'writing',
     kind: 'ai',
-    status: 'planned',
+    status: 'live',
     requiresAuth: true,
-    creditCost: null,
+    creditCost: 2,
     icon: 'sparkles',
   },
   {
@@ -63,9 +69,9 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     summary: 'Write clear descriptions that help products sell.',
     category: 'marketing',
     kind: 'ai',
-    status: 'planned',
+    status: 'live',
     requiresAuth: true,
-    creditCost: null,
+    creditCost: 2,
     icon: 'tag',
   },
   {
@@ -74,9 +80,9 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     summary: 'Generate name and slogan ideas for a new venture.',
     category: 'business',
     kind: 'ai',
-    status: 'planned',
+    status: 'live',
     requiresAuth: true,
-    creditCost: null,
+    creditCost: 2,
     icon: 'shapes',
   },
   {
@@ -85,9 +91,9 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     summary: 'Caption posts with the right hook and hashtags.',
     category: 'marketing',
     kind: 'ai',
-    status: 'planned',
+    status: 'live',
     requiresAuth: true,
-    creditCost: null,
+    creditCost: 2,
     icon: 'message-square-quote',
   },
   {
@@ -96,9 +102,9 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     summary: 'Structure a practical plan for a business idea.',
     category: 'business',
     kind: 'ai',
-    status: 'planned',
+    status: 'live',
     requiresAuth: true,
-    creditCost: null,
+    creditCost: 2,
     icon: 'clipboard-list',
   },
   {

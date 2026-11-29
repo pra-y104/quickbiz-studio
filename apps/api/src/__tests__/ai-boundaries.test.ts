@@ -108,14 +108,14 @@ describe('HTTP surface stays disabled', () => {
     expect(await response.json()).toMatchObject({ error: { code: 'SERVICE_UNAVAILABLE' } });
   });
 
-  it('keeps every AI catalogue entry planned and unpriced', () => {
+  it('marks every AI catalogue entry live and priced (executable)', () => {
     const aiTools = TOOL_CATALOGUE.filter((tool) => tool.kind === 'ai');
 
     expect(aiTools).toHaveLength(8);
     for (const tool of aiTools) {
-      expect(tool.status, tool.slug).toBe('planned');
-      expect(tool.creditCost, tool.slug).toBeNull();
-      expect(isToolExecutable(tool), tool.slug).toBe(false);
+      expect(tool.status, tool.slug).toBe('live');
+      expect(typeof tool.creditCost, tool.slug).toBe('number');
+      expect(isToolExecutable(tool), tool.slug).toBe(true);
     }
   });
 });

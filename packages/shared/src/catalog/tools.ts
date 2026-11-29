@@ -8,15 +8,18 @@ import type { ToolDefinition, ToolKind } from '../types/tool';
  * here instead of duplicating lists.
  *
  * Stage 6 state: the eight ordinary utilities are `live`, free and anonymous.
- * The eight AI tools are `live` and priced (credit cost shown before a run);
- * they execute against the configured provider (Gemini) via POST /ai/run.
- * `isToolExecutable()` requires both live status and a non-null price.
+ * The eight AI tools are `live` but **unpriced** (`creditCost: null`): the flat
+ * 2-credit price was never owner-approved, so it is removed. The chargeable price
+ * is resolved at request time from a central, owner-gated pricing table
+ * (`AI_CREDIT_PRICES`, see apps/api/src/ai/pricing.ts). `isToolExecutable()`
+ * requires both live status and a non-null price, so an AI tool is not executable
+ * as a paid feature until the owner approves a price AND the wallet ledger is
+ * configured. Until then `/ai/run` fails closed and never generates unpaid.
  *
- * Pricing note: `creditCost` is the customer-facing credit price displayed
- * before a run. Atomic credit deduction/settlement is performed by the wallet
- * ledger (migration 0004/0005); until that ledger is configured the run route
- * enforces auth, verified email, quota and idempotency and never charges, so a
- * failed or unavailable run costs nothing.
+ * Pricing note: `creditCost` in the catalogue is only a display fallback. The
+ * authoritative price is the owner-approved central table; atomic
+ * reserve/settle/refund is performed by the wallet ledger (migrations
+ * 0004/0005/0006). A failed or unavailable run costs nothing.
  */
 export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
   {
@@ -27,7 +30,7 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     kind: 'ai',
     status: 'live',
     requiresAuth: true,
-    creditCost: 2,
+    creditCost: null,
     icon: 'pen-line',
   },
   {
@@ -38,7 +41,7 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     kind: 'ai',
     status: 'live',
     requiresAuth: true,
-    creditCost: 2,
+    creditCost: null,
     icon: 'megaphone',
   },
   {
@@ -49,7 +52,7 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     kind: 'ai',
     status: 'live',
     requiresAuth: true,
-    creditCost: 2,
+    creditCost: null,
     icon: 'languages',
   },
   {
@@ -60,7 +63,7 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     kind: 'ai',
     status: 'live',
     requiresAuth: true,
-    creditCost: 2,
+    creditCost: null,
     icon: 'sparkles',
   },
   {
@@ -71,7 +74,7 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     kind: 'ai',
     status: 'live',
     requiresAuth: true,
-    creditCost: 2,
+    creditCost: null,
     icon: 'tag',
   },
   {
@@ -82,7 +85,7 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     kind: 'ai',
     status: 'live',
     requiresAuth: true,
-    creditCost: 2,
+    creditCost: null,
     icon: 'shapes',
   },
   {
@@ -93,7 +96,7 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     kind: 'ai',
     status: 'live',
     requiresAuth: true,
-    creditCost: 2,
+    creditCost: null,
     icon: 'message-square-quote',
   },
   {
@@ -104,7 +107,7 @@ export const TOOL_CATALOGUE: readonly ToolDefinition[] = [
     kind: 'ai',
     status: 'live',
     requiresAuth: true,
-    creditCost: 2,
+    creditCost: null,
     icon: 'clipboard-list',
   },
   {

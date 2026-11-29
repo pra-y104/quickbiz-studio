@@ -146,7 +146,7 @@ export const HOMEPAGE: HomepageContent = {
     title: 'Writing that clears your desk',
     description:
       'Eight focused assistants for the work people actually get asked to do — letters, adverts, product copy, translations, business plans and social captions.',
-    note: 'These AI tools are live. Each run shows its credit cost before you confirm, and a qualifying technical failure is refunded automatically.',
+    note: 'These AI tools are built and run on a real AI provider. Paid runs stay closed until an owner-approved price and a funded wallet are configured, so an unpaid run is never generated.',
   },
   freeTools: {
     eyebrow: 'Free tools',

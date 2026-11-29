@@ -12,6 +12,16 @@ import {
 import { describeAiAvailability } from '../ai/registry';
 import { buildAdapterRegistry } from '../ai/adapters';
 import { describeAiFailure, executeAiToolWithFailover } from '../ai/execution';
+import { resolveAiPricing } from '../ai/pricing';
+import {
+  AiBillingError,
+  authoriseCharge,
+  withChargedRun,
+  type BillingDeps,
+  type ChargeOutcome,
+  type ChargeParams,
+} from '../ai/billing';
+import { defaultWalletLedger } from '../wallet/ledger';
 import { inMemoryAiQuotaStore } from '../ai/quota';
 import { KvAiQuotaStore } from '../ai/quota-kv';
 import { requireAuth } from '../middleware/auth';
@@ -28,6 +38,25 @@ export const aiRoutes = new Hono<AppContext>();
 /** Daily AI run allowance per user. Enforced in the route via a pluggable store. */
 export const MAX_AI_RUNS_PER_DAY = 50;
 
+/** Wallet currency credits are denominated in (matches the wallet migration default). */
+export const AI_CREDIT_CURRENCY = 'USD';
+
+/** Map a billing decision onto a transport-level error. */
+function mapBillingError(error: AiBillingError): AppError {
+  switch (error.reason) {
+    case 'pricing-not-approved':
+      return AppError.unavailable('AI generation is not available in this build.');
+    case 'wallet-unconfigured':
+      return AppError.unavailable('AI generation is not available in this build.');
+    case 'insufficient-balance':
+      return AppError.paymentRequired('You do not have enough credits for this run.');
+    case 'reserve-failed':
+      return AppError.conflict('We could not hold credits for this run. Please try again.');
+    default:
+      return AppError.unavailable('AI generation is not available in this build.');
+  }
+}
+
 /**
  * Availability probe for the AI tools.
  *
@@ -43,13 +72,16 @@ aiRoutes.get('/status', (c) => {
   const config = c.get('config');
   const { registry } = buildAdapterRegistry(c.env, config);
   const availability = describeAiAvailability(config, registry);
+  // Chargeable prices come from the owner-approved central table, never from a
+  // hard-coded catalogue number. Null means "no approved price yet".
+  const pricing = resolveAiPricing(c.env);
 
   const tools: AiToolStatus[] = AI_TOOL_SLUGS.map((slug) => {
     const entry = TOOL_CATALOGUE.find((tool) => tool.slug === slug);
     return {
       slug,
       status: entry?.status ?? 'planned',
-      creditCost: entry?.creditCost ?? null,
+      creditCost: pricing.priceOf(slug),
       promptVersion: AI_PROMPT_VERSIONS[slug],
     };
   });
@@ -179,16 +211,51 @@ aiRoutes.post('/run', async (c) => {
   if (providers.length === 0) {
     throw AppError.unavailable('AI generation is not available in this build.');
   }
+
+  // 5. Billing: resolve the owner-approved price, confirm the wallet is
+  //    configured, check the balance on the server and atomically hold the
+  //    credits. Any fail-closed condition stops the run before a provider call,
+  //    so an unpaid generation can never happen.
+  const billingDeps: BillingDeps = {
+    pricing: resolveAiPricing(c.env),
+    wallet: defaultWalletLedger,
+  };
+  const chargeParams: ChargeParams = {
+    userId: identity.userId,
+    tool,
+    idempotencyKey,
+    currency: AI_CREDIT_CURRENCY,
+    runId: requestId,
+  };
+
+  let charge: ChargeOutcome;
+  try {
+    charge = await authoriseCharge(billingDeps, chargeParams);
+  } catch (error) {
+    if (error instanceof AiBillingError) {
+      logger.warn('ai.billing.declined', {
+        requestId,
+        tool,
+        userId: identity.userId,
+        reason: error.reason,
+      });
+      throw mapBillingError(error);
+    }
+    throw error;
+  }
+
   const startedAt = Date.now();
 
   try {
-    const result = await executeAiToolWithFailover({
-      tool,
-      input: validated,
-      providers,
-      ...(config.ai.model === null ? {} : { model: config.ai.model }),
-      signal: c.req.raw.signal,
-    });
+    const result = await withChargedRun(billingDeps, chargeParams, charge, () =>
+      executeAiToolWithFailover({
+        tool,
+        input: validated,
+        providers,
+        ...(config.ai.model === null ? {} : { model: config.ai.model }),
+        signal: c.req.raw.signal,
+      }),
+    );
 
     const payload = {
       tool,

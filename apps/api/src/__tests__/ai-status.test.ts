@@ -46,16 +46,17 @@ describe('GET /api/v1/ai/status', () => {
     expect(body.model).toBeNull();
   });
 
-  it('lists all eight AI tools with their catalogue status and price', async () => {
+  it('lists all eight AI tools as live but unpriced until owner approval', async () => {
     const body = await getStatus();
 
     expect(body.total).toBe(AI_TOOL_SLUGS.length);
     expect(body.tools.map((tool) => tool.slug).sort()).toEqual([...AI_TOOL_SLUGS].sort());
     for (const tool of body.tools) {
-      // Tools are live and priced in the catalogue; the status endpoint mirrors
-      // that honestly. Availability (configured) is reported separately above.
+      // Tools are live, but the chargeable price comes from the owner-approved
+      // central table (AI_CREDIT_PRICES). With none configured the price is null
+      // and the tool is not executable as a paid feature (fail closed).
       expect(tool.status).toBe('live');
-      expect(typeof tool.creditCost).toBe('number');
+      expect(tool.creditCost).toBeNull();
       expect(tool.promptVersion).toBe(AI_PROMPT_VERSIONS[tool.slug]);
     }
   });

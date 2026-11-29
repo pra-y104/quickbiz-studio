@@ -67,6 +67,15 @@ export interface Bindings {
    * a token without an `email_verified` claim is treated as unverified.
    */
   readonly AI_REQUIRE_VERIFIED_EMAIL?: string;
+  /**
+   * Server-only. Owner-approved AI credit prices as a JSON object mapping tool
+   * slug to a positive integer credit cost, e.g.
+   * `{"ai-writer":2,"translator":1}`. Empty, unset or malformed means **no**
+   * approved price: `/ai/run` then fails closed and never generates unpaid.
+   * This is the single source of truth for charging; the catalogue price is only
+   * a display fallback and is null until this is set.
+   */
+  readonly AI_CREDIT_PRICES?: string;
   /** Server-only. Resend API key for transactional email. */
   readonly RESEND_API_KEY?: string;
   /** Server-only. Verified Resend sender, e.g. `QuickBiz <noreply@example.com>`. */

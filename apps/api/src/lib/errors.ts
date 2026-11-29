@@ -43,6 +43,10 @@ export class AppError extends Error {
     return new AppError('CONFLICT', 409, message);
   }
 
+  static paymentRequired(message = 'You need to add credits to continue.') {
+    return new AppError('PAYMENT_REQUIRED', 402, message);
+  }
+
   static rateLimited(message = 'Too many requests. Please slow down.', retryAfterSeconds = 60) {
     return new AppError('RATE_LIMITED', 429, message, { retryAfterSeconds });
   }

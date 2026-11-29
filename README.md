@@ -36,17 +36,25 @@ tool, the document engine, auth and the mobile drawer split into their own lazy 
 | UI | Custom components on Radix primitives, CSS design tokens |
 | Forms | Controlled React state + shared Zod schemas |
 | Auth | Supabase Auth (official client) + jose token verification in the API |
-| API | Cloudflare Workers, Hono |
+| API | Node.js (Hono) on Render |
 | Database | PostgreSQL (Supabase) |
 | Shared | TypeScript types + Zod schemas in `packages/shared` |
 | Monorepo | pnpm workspaces |
 | CI | GitHub Actions |
 
+## Hosting
+
+Render is the primary hosting platform for both the frontend and the API
+(`render.yaml`): the web app is a Render Static Site and the API is a Render Node
+web service, both deployed from branch `stage-6-p1-templates`. Cloudflare is an
+optional supporting service (DNS/security) only — the main website and backend
+are **not** deployed to Cloudflare.
+
 ## Repository structure
 
 ```
-apps/web            React SPA (Cloudflare Pages target): pages, marketing sections, content
-apps/api            Worker API (Cloudflare Workers target)
+apps/web            React SPA (Render Static Site target): pages, marketing sections, content
+apps/api            API (Render Node web service target; wrangler is an optional secondary target)
 packages/shared     types, Zod schemas, tool catalogue, formatters
 packages/config     shared tsconfig bases
 supabase            migrations and database notes

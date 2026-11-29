@@ -43,7 +43,8 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
-    # Replicate the Cloudflare Pages _headers policy (Render ignores _headers).
+    # Security headers. Render ignores static-site `_headers` files, so the
+    # policy is declared here instead.
     headers:
       - path: /*
         name: Content-Security-Policy
@@ -79,9 +80,10 @@ services:
         value: production
       - key: APP_VERSION
         value: 0.1.0
-      # CORS allow-list: existing Pages origin + the Render static site.
+      # CORS allow-list: the Render static site (primary frontend). Cloudflare is
+      # optional (DNS/security only) and is NOT a frontend hosting target.
       - key: ALLOWED_ORIGINS
-        value: https://quickbiz-studio.pages.dev,https://quickbiz-studio-web.onrender.com
+        value: https://quickbiz-studio-web.onrender.com
       - key: RATE_LIMIT_ENABLED
         value: 'true'
       - key: RATE_LIMIT_WINDOW_SECONDS

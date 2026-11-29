@@ -97,11 +97,11 @@ export function initNodeSentry(env: Record<string, string | undefined>): SentryI
     dsn,
     environment: env.SENTRY_ENVIRONMENT?.trim() || env.ENVIRONMENT?.trim() || 'production',
     release: env.SENTRY_RELEASE?.trim() || env.APP_VERSION?.trim() || undefined,
-    // Send the default PII-free event; scrub anything sensitive defensively.
+    // Scrub sensitive data from every captured error before it leaves the
+    // process. This build does not emit performance transactions, so no
+    // transaction hook is registered (the SDK ignores beforeSendTransaction /
+    // ignoreTransactions under traceLifecycle: 'stream').
     beforeSend(event) {
-      return scrubSentryEvent(event);
-    },
-    beforeSendTransaction(event) {
       return scrubSentryEvent(event);
     },
   });
